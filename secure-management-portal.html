@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Management</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<form id="login" class="glass card"><h2>Sign in</h2>
+  <label>Email<input name="email" type="email" required></label>
+  <label>Password<input name="password" type="password" required></label><button>Sign in</button></form>
+<form id="mfa" class="glass card" hidden><h2>Two-step verification</h2>
+  <img id="qr" alt="Scan with your authenticator app" width="200" hidden><p id="secret"></p>
+  <label>6-digit code<input name="code" inputmode="numeric" required></label><button>Verify</button></form>
+<section id="panel" hidden>
+  <button class="alt" id="out">Log out</button>
+  <p id="stats" class="glass card"></p>
+  <h2>Add product</h2>
+  <form id="add" class="glass card">
+    <label>Name<input name="name" required></label>
+    <label>Price<input name="price" type="number" min="1" step="0.01" required></label>
+    <label>Original price<input name="mrp" type="number" step="0.01"></label>
+    <label>Stock<input name="stock" type="number" min="0" required></label>
+    <label>Category<select name="category_id" id="cat"></select></label>
+    <label>Description<textarea name="description"></textarea></label>
+    <label>Image (max 2 MB)<input name="img" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+    <button>Add product</button></form>
+  <h2>Products</h2><div id="products"></div>
+  <h2>Orders</h2><div id="orders"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+<script>
+const STATUS = ['Pending Confirmation', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+let factor;
+const pick = (t, id, f, val, opts) => `<label>${f.replace('_', ' ')}<select data-t="${t}" data-id="${id}" data-f="${f}">${opts.map(o => `<option ${String(val) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+const num = (x, f) => `<label>${f}<input type="number" min="0" value="${x[f]}" data-t="products" data-id="${x.id}" data-f="${f}"></label>`;
+// Completed sale: COD once delivered; prepaid once payment is verified
+const sold = o => o.status !== 'Cancelled' && (o.payment_method === 'Cash on Delivery' ? o.status === 'Delivered' : o.payment_status === 'Verified');
+
+async function load() {
+  // ponytail: Supabase returns at most 1000 rows; move stats to a SQL view beyond that
+  const [p, o, c] = await Promise.all([
+    db.from('products').select('*').order('name'),
+    db.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }),
+    db.from('categories').select('*').order('sort')
+  ]);
+  if (p.error || o.error || c.error) return alert('Could not load data');
+  const done = o.data.filter(sold);
+  $('#stats').textContent = `Received ${o.data.length} · ${STATUS.map(s => `${s} ${o.data.filter(x => x.status === s).length}`).join(' · ')} · Completed sales ${done.length} · Revenue ${inr(done.reduce((a, x) => a + Number(x.total), 0))}`;
+  $('#cat').innerHTML = c.data.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  $('#products').innerHTML = p.data.map(x => `<div class="glass card row"><b>${esc(x.name)}</b>${num(x, 'price')}${num(x, 'stock')}${pick('products', x.id, 'active', x.active, ['true', 'false'])}</div>`).join('');
+  $('#orders').innerHTML = o.data.map(x => `<article class="glass card"><h3>${esc(x.order_no)} · ${inr(x.total)}</h3>
+    <small>${new Date(x.created_at).toLocaleString('en-IN')}</small>
+    <p>${esc(x.name)} · <a href="tel:${esc(x.mobile)}">${esc(x.mobile)}</a> ${esc(x.email)}<br>${esc([x.address, x.city, x.state, x.pin].join(', '))}<br>
+    ${x.order_items.map(i => `${esc(i.name)} × ${i.qty} @ ${inr(i.price)}`).join('<br>')}<br>${esc(x.payment_method)}. ${esc(x.note)}</p>
+    <div class="row">${pick('orders', x.id, 'status', x.status, STATUS)}${pick('orders', x.id, 'payment_status', x.payment_status, ['Pending', 'Verified'])}</div></article>`).join('');
+}
+
+async function gate() {
+  const { data: { session } } = await db.auth.getSession();
+  const { data: level } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  const ok = session && level?.currentLevel === 'aal2';
+  $('#login').hidden = !!session;
+  $('#mfa').hidden = !session || ok;
+  $('#panel').hidden = !ok;
+  if (ok) return load();
+  if (!session) return;
+  const { data } = await db.auth.mfa.listFactors();
+  factor = data.totp[0]?.id;
+  if (!factor) {
+    const r = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'admin-' + Date.now() });
+    if (r.error) return alert(r.error.message);
+    factor = r.data.id;
+    $('#qr').src = r.data.totp.qr_code; $('#qr').hidden = false;
+    $('#secret').textContent = r.data.totp.secret;
+  }
+}
+
+$('#login').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target)));
+  if (error) return alert(error.message);
+  gate();
+};
+$('#mfa').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.mfa.challengeAndVerify({ factorId: factor, code: new FormData(e.target).get('code').trim() });
+  if (error) return alert(error.message);
+  gate();
+};
+$('#out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+$('#add').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target;
+  const { img, ...p } = Object.fromEntries(new FormData(form));
+  const path = crypto.randomUUID() + '.' + img.type.split('/')[1];
+  const up = await db.storage.from('products').upload(path, img);
+  if (up.error) return alert(up.error.message);
+  p.image_url = db.storage.from('products').getPublicUrl(path).data.publicUrl;
+  p.mrp = p.mrp || null;
+  const { error } = await db.from('products').insert(p);
+  if (error) return alert(error.message);
+  form.reset(); load();
+};
+document.onchange = async e => {
+  const { t, id, f } = e.target.dataset;
+  if (!t) return;
+  const { error } = await db.from(t).update({ [f]: e.target.value }).eq('id', id);
+  if (error) alert(error.message);
+  load();
+};
+gate();
+</script>
+</body>
+</html>

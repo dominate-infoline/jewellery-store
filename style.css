@@ -1,0 +1,26 @@
+:root{--ivory:#fbf8f2;--beige:#efe5d6;--gold:#a98a52;--ink:#171411}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;font:300 16px/1.6 Jost,sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--ivory),var(--beige)) fixed}
+h1,h2,h3,.logo{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;margin:0}
+.glass{background:#fff9;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid #fff;border-radius:22px;box-shadow:0 10px 30px #5a462016}
+nav{position:sticky;top:8px;z-index:2;margin:8px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+a{color:var(--gold)}
+.logo{font-size:1.6rem;color:var(--ink);text-decoration:none}
+button,.btn{min-height:44px;padding:8px 18px;border:1px solid var(--ink);border-radius:99px;background:var(--ink);color:#fff;font:inherit;cursor:pointer;transition:transform .2s;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{transform:translateY(-2px)}
+.alt{background:transparent;color:var(--ink)}
+button:disabled{opacity:.4;cursor:default;transform:none}
+input,select,textarea{display:block;width:100%;min-height:44px;padding:8px 14px;border:1px solid #d8c9ad;border-radius:12px;background:#fff;font:inherit}
+label{display:block;margin:8px 0}
+main{max-width:1200px;margin:auto;padding:16px}
+header{text-align:center;padding:64px 16px 40px}
+header h1{font-size:clamp(2.3rem,8vw,4.6rem);line-height:1.1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+.card{padding:14px;margin-bottom:12px;overflow-wrap:anywhere}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px}
+dialog{width:min(560px,94vw);max-height:90vh;padding:20px;border:0;border-radius:22px;background:var(--ivory)}
+dialog::backdrop{background:#1714118c;backdrop-filter:blur(6px)}
+s,small{color:#746a5b}

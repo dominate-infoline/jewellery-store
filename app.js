@@ -1,0 +1,6 @@
+// Fill in url and key. The anon/publishable key is public by design; NEVER put the service_role key here.
+const CFG = { url: 'https://YOUR-PROJECT.supabase.co', key: 'YOUR-ANON-KEY', wa: '916397805100', name: 'Your Brand' };
+const db = supabase.createClient(CFG.url, CFG.key);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const inr = n => '₹' + Number(n).toLocaleString('en-IN');

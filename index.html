@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jewellery Store | Rings, Necklaces, Bridal</title>
+<meta name="description" content="Shop rings, earrings, necklaces and bridal jewellery. Confirm your order on WhatsApp.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@300;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="glass"><a class="logo" href="./"></a><a href="#shop">Shop</a><button id="open">Cart (<span id="n">0</span>)</button></nav>
+<header><h1>Jewellery made to be remembered</h1><p>Choose your piece, confirm on WhatsApp.</p><a class="btn" href="#shop">Explore the collection</a></header>
+<main id="shop">
+  <input id="q" type="search" placeholder="Search jewellery" aria-label="Search jewellery">
+  <div class="row" id="cats"></div>
+  <p id="msg" role="status">Loading…</p>
+  <div class="grid" id="grid"></div>
+  <p class="row"><a class="btn alt" id="help" target="_blank" rel="noopener">WhatsApp support</a></p>
+</main>
+<dialog id="dlg" aria-label="Cart and checkout">
+  <button class="alt" id="close">Continue shopping</button>
+  <div id="cart"></div>
+  <form id="form">
+    <label>Full name<input name="name" required maxlength="80" autocomplete="name"></label>
+    <label>Mobile (10 digits)<input name="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" required></label>
+    <label>Email (optional)<input name="email" type="email" maxlength="100"></label>
+    <label>Delivery address<textarea name="address" required minlength="10" maxlength="500"></textarea></label>
+    <label>City<input name="city" required maxlength="60"></label>
+    <label>State<input name="state" required maxlength="60"></label>
+    <label>PIN code<input name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" required></label>
+    <label>Payment method<select name="pay"><option>Cash on Delivery</option><option>UPI</option><option>Bank Transfer</option></select></label>
+    <label>Delivery instructions (optional)<textarea name="note" maxlength="300"></textarea></label>
+    <button>Place order on WhatsApp</button>
+  </form>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+<script>
+let products = [], cats = [], cat = 0, fees = {}, cart = {};
+try { cart = JSON.parse(localStorage.cart) || {}; } catch {}
+$('.logo').textContent = CFG.name;
+$('#help').href = 'https://wa.me/' + CFG.wa;
+
+function save() { try { localStorage.cart = JSON.stringify(cart); } catch {} draw(); }
+function add(id, q = 1) {
+  const p = products.find(p => p.id === id);
+  const n = Math.min((cart[id] || 0) + q, p.stock, 20);
+  if (n > 0) cart[id] = n; else delete cart[id];
+  save();
+}
+function shop() {
+  const q = $('#q').value.toLowerCase();
+  const list = products.filter(p => (!cat || p.category_id === cat) && p.name.toLowerCase().includes(q));
+  $('#msg').textContent = list.length ? '' : 'No pieces found.';
+  $('#grid').innerHTML = list.map(p => `<article class="glass card">
+    ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : ''}
+    <h3>${esc(p.name)}</h3><small>${esc(cats.find(c => c.id === p.category_id)?.name)} · ${p.stock ? 'In stock' : 'Sold out'}</small>
+    <p>${inr(p.price)} ${p.mrp > p.price ? `<s>${inr(p.mrp)}</s> ${Math.round(100 - p.price / p.mrp * 100)}% off` : ''}</p>
+    <details><summary>View details</summary><p>${esc(p.description)}</p></details>
+    <div class="row"><button class="alt" data-add="${p.id}" ${p.stock ? '' : 'disabled'}>Add to Cart</button><button data-buy="${p.id}" ${p.stock ? '' : 'disabled'}>Buy Now</button></div>
+  </article>`).join('');
+}
+function draw() {
+  let sub = 0, count = 0;
+  const rows = Object.keys(cart).map(id => {
+    const p = products.find(p => p.id === id);
+    if (!p || !p.stock) { delete cart[id]; return ''; }
+    const q = cart[id] = Math.min(cart[id], p.stock);
+    sub += p.price * q; count += q;
+    return `<div class="row">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" width="48" height="48">` : ''}<b>${esc(p.name)}</b> ${inr(p.price)} × ${q} = ${inr(p.price * q)}
+      <button class="alt" data-id="${id}" data-step="-1" aria-label="Decrease quantity">−</button>
+      <button class="alt" data-id="${id}" data-step="1" aria-label="Increase quantity">+</button>
+      <button class="alt" data-id="${id}" data-step="-99">Remove</button></div>`;
+  }).join('');
+  const fee = fees.free_above > 0 && sub >= fees.free_above ? 0 : Number(fees.delivery_fee);
+  $('#n').textContent = count;
+  $('#cart').innerHTML = `<h2>Your cart</h2>${count ? `${rows}<p>Subtotal ${inr(sub)} · Delivery ${inr(fee)}<br><b>Total ${inr(sub + fee)}</b></p>` : '<p>Your cart is empty.</p>'}`;
+  $('#form').hidden = !count;
+}
+
+$('#q').oninput = shop;
+$('#open').onclick = () => $('#dlg').showModal();
+$('#close').onclick = () => $('#dlg').close();
+document.addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.add) { add(d.add); e.target.textContent = 'Added ✓'; }
+  if (d.buy) { if (!cart[d.buy]) add(d.buy); $('#dlg').showModal(); }
+  if (d.step) add(d.id, Number(d.step));
+  if (d.cat !== undefined) { cat = Number(d.cat); shop(); }
+});
+
+$('#form').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, btn = e.submitter;
+  btn.disabled = true;
+  const w = window.open('', '_blank'); // opened now so it is not popup-blocked
+  const { data: o, error } = await db.rpc('place_order', {
+    c: Object.fromEntries(new FormData(form)),
+    items: Object.entries(cart).map(([id, qty]) => ({ id, qty }))
+  });
+  btn.disabled = false;
+  if (error) { w?.close(); return alert(error.message); }
+
+  const lines = o.items.map((i, n) => `Product ${n + 1}: ${i.name}\nQuantity: ${i.qty}\nPrice: ${inr(i.price)}\nSubtotal: ${inr(i.price * i.qty)}`).join('\n\n');
+  let text = `NEW JEWELLERY ORDER\nOrder ID: ${o.order_no}\n\nCUSTOMER INFORMATION:\nName: ${o.name}\nMobile: ${o.mobile}\nDelivery Address: ${o.address}\nCity: ${o.city}\nState: ${o.state}\nPIN Code: ${o.pin}\n\nORDER DETAILS:\n${lines}\n\nPAYMENT INFORMATION:\nPayment Method: ${o.payment_method}\nPayment Status: Pending / Not Yet Verified\n\nORDER TOTAL:\nSubtotal: ${inr(o.subtotal)}\nDelivery: ${inr(o.delivery)}\nDiscount: ${inr(0)}\nGrand Total: ${inr(o.total)}\n\nPlease confirm this order.`;
+  if (encodeURIComponent(text).length > 3500)
+    text = `NEW JEWELLERY ORDER\nOrder ID: ${o.order_no}\nName: ${o.name}\nGrand Total: ${inr(o.total)}\nFull details are saved under this Order ID. Please confirm.`;
+  const url = `https://wa.me/${CFG.wa}?text=${encodeURIComponent(text)}`;
+
+  cart = {}; save(); form.reset();
+  if (w) { w.opener = null; w.location = url; }
+  $('#cart').innerHTML = `<h2>Order ${esc(o.order_no)} registered</h2><p>Status: <b>Pending Confirmation</b>. Send the WhatsApp message to complete it.</p><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open / retry WhatsApp</a>`;
+};
+
+(async () => {
+  const [p, c, s] = await Promise.all([
+    db.from('products').select('*').eq('active', true).order('featured', { ascending: false }),
+    db.from('categories').select('*').order('sort'),
+    db.from('settings').select('*').single()
+  ]);
+  if (p.error || c.error || s.error) return $('#msg').textContent = 'Could not load the store. Please refresh.';
+  products = p.data; cats = c.data; fees = s.data;
+  $('#cats').innerHTML = [{ id: 0, name: 'All' }, ...cats].map(c => `<button class="alt" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
+  shop(); draw();
+})();
+</script>
+</body>
+</html>
