@@ -1,26 +1,28 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jewellery Store | Rings, Necklaces, Bridal</title>
-<meta name="description" content="Shop rings, earrings, necklaces and bridal jewellery. Confirm your order on WhatsApp.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@300;500&display=swap">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Svarna Atelier | Jewellery</title>
+<meta name="description" content="Rings, earrings, necklaces and bridal jewellery. Order and confirm on WhatsApp.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@300;400;500&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav class="glass"><a class="logo" href="./"></a><a href="#shop">Shop</a><button id="open">Cart (<span id="n">0</span>)</button></nav>
-<header><h1>Jewellery made to be remembered</h1><p>Choose your piece, confirm on WhatsApp.</p><a class="btn" href="#shop">Explore the collection</a></header>
-<main id="shop">
-  <input id="q" type="search" placeholder="Search jewellery" aria-label="Search jewellery">
-  <div class="row" id="cats"></div>
-  <p id="msg" role="status">Loading…</p>
-  <div class="grid" id="grid"></div>
-  <p class="row"><a class="btn alt" id="help" target="_blank" rel="noopener">WhatsApp support</a></p>
-</main>
-<dialog id="dlg" aria-label="Cart and checkout">
-  <button class="alt" id="close">Continue shopping</button>
-  <div id="cart"></div>
-  <form id="form">
+<div id="bar"></div>
+<nav class="glass">
+  <button class="ghost" id="menu" aria-label="Menu">☰</button>
+  <a class="logo" href="#"></a>
+  <div class="links">
+    <div class="shop"><a href="#all">Shop</a><div class="mega glass" id="mega"></div></div>
+    <a href="#m/Silver">Silver Jewellery</a><a href="#m/Gold-Plated">Gold Jewellery</a><a href="#c/Rings">Rings</a><a href="#c/Earrings">Earrings</a><a href="#c/Necklaces">Necklaces</a><a href="#t/new">New Arrivals</a><a href="#t/gifts-her">Gifting</a><a href="#supplier">Become a Supplier</a>
+  </div>
+  <div class="icons"><button class="ghost" id="sbtn" aria-label="Search">⌕</button><a class="ghost" href="#wish" aria-label="Wishlist">♡</a><a href="#cart">Bag <b id="n">0</b></a></div>
+  <input id="q" type="search" placeholder="Search rings, bridal, silver" aria-label="Search" hidden>
+</nav>
+<main id="app"></main>
+<main id="cartpage" hidden>
+  <h1>Your bag</h1><div id="lines"></div>
+  <form id="form" class="glass pad">
     <label>Full name<input name="name" required maxlength="80" autocomplete="name"></label>
     <label>Mobile (10 digits)<input name="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" required></label>
     <label>Email (optional)<input name="email" type="email" maxlength="100"></label>
@@ -32,96 +34,201 @@
     <label>Delivery instructions (optional)<textarea name="note" maxlength="300"></textarea></label>
     <button>Place order on WhatsApp</button>
   </form>
-</dialog>
+  <div id="done"></div>
+</main>
+<main id="supplier" hidden>
+  <div class="glass pad"><h1>Become our jewellery supplier</h1>
+    <p>Join our jewellery business network and earn 5% commission on every eligible successful order generated through your supplier account.</p>
+    <ul><li>Work remotely, with no physical store.</li><li>Promote through social media and people you know.</li><li>Sell from a growing catalogue and grow with the brand.</li></ul>
+    <p><small>Commission eligibility, attribution, cancellations, returns and payouts are governed by the supplier agreement.</small></p></div>
+  <form id="apply" class="glass pad"><div id="fields"></div>
+    <label class="check"><input type="checkbox" name="terms" required>I accept the Terms and Conditions</label>
+    <label class="check"><input type="checkbox" name="privacy" required>I consent to my details being used to review this application</label>
+    <button>Submit Application</button><div id="applied"></div></form>
+</main>
+<footer class="glass"></footer>
+<a class="fab glass" href="#cart">Bag <b id="n2">0</b></a>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="app.js"></script>
+<script src="defaults.js"></script>
 <script>
-let products = [], cats = [], cat = 0, fees = {}, cart = {};
-try { cart = JSON.parse(localStorage.cart) || {}; } catch {}
-$('.logo').textContent = CFG.name;
-$('#help').href = 'https://wa.me/' + CFG.wa;
+let P = [], C = [], X = DEFAULTS.content, S = { brand: CFG.name, delivery_fee: 0, free_above: 0 };
+let sort = '', mat = '', sty = '', max = 0;
+const ready = !CFG.url.includes('YOUR-PROJECT');
+const store = (k, d) => { try { return JSON.parse(localStorage[k]) || d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} };
+let cart = store('cart', {}), wish = store('wish', []);
+const ref = new URLSearchParams(location.search).get('ref'); if (ref) keep('ref', ref);
 
-function save() { try { localStorage.cart = JSON.stringify(cart); } catch {} draw(); }
-function add(id, q = 1) {
-  const p = products.find(p => p.id === id);
-  const n = Math.min((cart[id] || 0) + q, p.stock, 20);
-  if (n > 0) cart[id] = n; else delete cart[id];
-  save();
+const BLANK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5'%3E%3Crect width='4' height='5' fill='%23efe3d1'/%3E%3C/svg%3E";
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && e.target.src !== BLANK) e.target.src = BLANK; }, true);
+const img = (u, a) => `<img src="${esc(u || BLANK)}" alt="${esc(a)}" loading="lazy">`;
+const of = k => X.filter(x => x.kind === k);
+const has = (p, t) => (p.tags || '').split(',').includes(t);
+const catName = p => C.find(c => c.id === p.category_id)?.name || '';
+const off = p => Number(p.mrp) > Number(p.price) ? Math.round(100 - p.price / p.mrp * 100) : 0;
+const price = p => `<span>${inr(p.price)} ${off(p) ? `<s>${inr(p.mrp)}</s>` : ''}</span>`;
+const dis = p => p.stock ? '' : 'disabled';
+const heart = p => wish.includes(p.id) ? '♥' : '♡';
+const card = p => `<article class="card glass"><a href="#p/${p.id}">${img(p.image_url, p.name)}</a>${off(p) ? `<em class="glass">${off(p)}% off</em>` : ''}<button class="heart glass" data-heart="${p.id}" aria-label="Wishlist">${heart(p)}</button><a class="name" href="#p/${p.id}">${esc(p.name)}</a>${price(p)}<button data-add="${p.id}" ${dis(p)}>${p.stock ? 'Add to Cart' : 'Sold out'}</button><button class="alt" data-buy="${p.id}" ${dis(p)}>Buy Now</button></article>`;
+const notice = () => `<p class="glass pad">Our catalogue is being set up. <a href="https://wa.me/${CFG.wa}"><b>Ask us on WhatsApp</b></a>.${ready ? '' : '<br><small>Store owner: add your Supabase URL and key in app.js.</small>'}</p>`;
+const sec = (title, body, more) => `<section><div class="head"><h2>${title}</h2>${more ? `<a href="${more}">View all</a>` : ''}</div>${body}</section>`;
+const rail = (title, list, more) => sec(title, list.length ? `<div class="rail">${list.slice(0, 12).map(card).join('')}</div>` : notice(), more);
+const tiles = (title, list) => list.length ? sec(title, `<div class="tiles">${list.map(x => `<a class="tile" href="${esc(x.link)}">${img(x.image_url, x.title)}<span class="glass">${esc(x.title)}</span></a>`).join('')}</div>`) : '';
+const banner = b => b ? `<a class="banner" href="${esc(b.link)}">${img(b.image_url, b.title)}<div class="glass"><h2>${esc(b.title)}</h2><p>${esc(b.subtitle)}</p><span class="btn">Shop Now</span></div></a>` : '';
+const catTiles = () => (C.length ? C.map(c => c.name) : Object.keys(DEFAULTS.cats))
+  .filter(n => !P.length || P.some(p => catName(p) === n))
+  .map(n => ({ title: n, link: '#c/' + encodeURIComponent(n), image_url: P.find(p => catName(p) === n)?.image_url || DEFAULTS.cats[n] }));
+
+function shell() {
+  $('.logo').textContent = S.brand; document.title = S.brand + ' | Jewellery';
+  const a = of('announce')[0];
+  $('#bar').innerHTML = a ? `<a href="${esc(a.link)}">${esc(a.title)}</a>` : '';
+  $('#mega').innerHTML = catTiles().map(c => `<a href="${c.link}">${img(c.image_url, '')}${esc(c.title)}</a>`).join('');
+  $('footer').innerHTML = `<h2>${esc(S.brand)}</h2>${of('page').map(x => `<a href="#info/${encodeURIComponent(x.title)}">${esc(x.title)}</a>`).join('')}<a href="#supplier">Career / Become a Supplier</a><a href="https://wa.me/${CFG.wa}">WhatsApp support</a>`;
 }
-function shop() {
-  const q = $('#q').value.toLowerCase();
-  const list = products.filter(p => (!cat || p.category_id === cat) && p.name.toLowerCase().includes(q));
-  $('#msg').textContent = list.length ? '' : 'No pieces found.';
-  $('#grid').innerHTML = list.map(p => `<article class="glass card">
-    ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : ''}
-    <h3>${esc(p.name)}</h3><small>${esc(cats.find(c => c.id === p.category_id)?.name)} · ${p.stock ? 'In stock' : 'Sold out'}</small>
-    <p>${inr(p.price)} ${p.mrp > p.price ? `<s>${inr(p.mrp)}</s> ${Math.round(100 - p.price / p.mrp * 100)}% off` : ''}</p>
-    <details><summary>View details</summary><p>${esc(p.description)}</p></details>
-    <div class="row"><button class="alt" data-add="${p.id}" ${p.stock ? '' : 'disabled'}>Add to Cart</button><button data-buy="${p.id}" ${p.stock ? '' : 'disabled'}>Buy Now</button></div>
-  </article>`).join('');
+function home() {
+  const s = of('slide'), b = of('banner');
+  $('#app').innerHTML = `<section class="hero"><div class="track">${s.map(x => `<div class="slide">${img(x.image_url, x.title)}<div class="glass"><h1>${esc(x.title)}</h1><p>${esc(x.subtitle)}</p><a class="btn" href="${esc(x.link)}">Shop Now</a></div></div>`).join('')}</div><button class="glass prev" aria-label="Previous slide">‹</button><button class="glass next" aria-label="Next slide">›</button><div class="dots">${s.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></section>`
+    + tiles('Shop by jewellery type', catTiles())
+    + tiles('Shop by collection', of('collection'))
+    + rail('Bestsellers', P.filter(p => has(p, 'bestsellers')), '#t/bestsellers')
+    + banner(b[0]) + tiles('Shop by occasion', of('occasion')) + banner(b[1])
+    + tiles('Shop by style', of('style'))
+    + rail('New arrivals', P.filter(p => has(p, 'new')), '#t/new')
+    + of('editorial').map(banner).join('') + b.slice(2).map(banner).join('');
+}
+function list(v, val) {
+  let L = P.filter(p => v === 'c' ? catName(p) === val : v === 't' ? has(p, val) : v === 'm' ? p.material === val : v === 'wish' ? wish.includes(p.id) : v === 'q' ? `${p.name} ${catName(p)} ${p.material} ${p.tags}`.toLowerCase().includes(val.toLowerCase()) : true)
+    .filter(p => (!mat || p.material === mat) && (!sty || has(p, sty)) && (!max || p.price <= max));
+  const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, new: (a, b) => b.created_at.localeCompare(a.created_at) || b.sort - a.sort, best: (a, b) => has(b, 'bestsellers') - has(a, 'bestsellers') };
+  if (by[sort]) L = [...L].sort(by[sort]);
+  const opt = (id, cur, o) => `<select id="${id}" aria-label="${id}">${o.map(([k, l]) => `<option value="${esc(k)}" ${k == cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const title = v === 'all' ? 'All jewellery' : v === 'wish' ? 'Your wishlist' : v === 'q' ? 'Search: ' + val : v === 'm' ? val + ' jewellery' : v === 't' ? X.find(x => x.link === '#t/' + val)?.title || val : val;
+  $('#app').innerHTML = `<h1>${esc(title)}</h1><div class="chips">${catTiles().map(c => `<a class="glass" href="${c.link}">${esc(c.title)}</a>`).join('')}</div>
+  <div class="filters glass">${opt('mat', mat, [['', 'All materials'], ...[...new Set(P.map(p => p.material))].map(m => [m, m])])}${opt('sty', sty, [['', 'All styles'], ...of('style').map(x => [x.link.slice(3), x.title])])}${opt('max', max, [[0, 'Any price'], [1500, 'Up to ₹1,500'], [3000, 'Up to ₹3,000'], [5000, 'Up to ₹5,000']])}${opt('sort', sort, [['', 'Featured'], ['best', 'Bestselling'], ['new', 'Newest'], ['low', 'Price: low to high'], ['high', 'Price: high to low']])}</div>
+  ${L.length ? `<div class="grid">${L.map(card).join('')}</div>` : P.length ? '<p class="glass pad">Nothing matches yet. Try another filter.</p>' : notice()}`;
+}
+function product(id) {
+  const p = P.find(p => p.id === id);
+  if (!p) { $('#app').innerHTML = P.length ? '<p class="glass pad">This piece is no longer available.</p>' : notice(); return; }
+  $('#app').innerHTML = `<div class="pdp">${img(p.image_url, p.name)}<div class="glass pad"><h1>${esc(p.name)}</h1><h2>${price(p)}</h2>${off(p) ? `<p>${off(p)}% off</p>` : ''}<p>${esc(p.description)}</p>
+  <table><tr><th>Category</th><td>${esc(catName(p))}</td></tr><tr><th>Material</th><td>${esc(p.material)}</td></tr><tr><th>Availability</th><td>${p.stock ? 'In stock' : 'Sold out'}</td></tr></table>
+  <div class="row"><button data-add="${p.id}" ${dis(p)}>Add to Cart</button><button class="alt" data-buy="${p.id}" ${dis(p)}>Buy Now</button><button class="alt" data-heart="${p.id}">${heart(p)} Wishlist</button></div></div></div>`
+    + rail('You may also like', P.filter(x => x.category_id === p.category_id && x.id !== p.id), '#c/' + encodeURIComponent(catName(p)));
 }
 function draw() {
+  if (!P.length) { $('#lines').innerHTML = notice(); $('#form').hidden = true; return; }
   let sub = 0, count = 0;
   const rows = Object.keys(cart).map(id => {
-    const p = products.find(p => p.id === id);
+    const p = P.find(p => p.id === id);
     if (!p || !p.stock) { delete cart[id]; return ''; }
-    const q = cart[id] = Math.min(cart[id], p.stock);
+    const q = cart[id] = Math.min(cart[id], p.stock, 20);
     sub += p.price * q; count += q;
-    return `<div class="row">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" width="48" height="48">` : ''}<b>${esc(p.name)}</b> ${inr(p.price)} × ${q} = ${inr(p.price * q)}
-      <button class="alt" data-id="${id}" data-step="-1" aria-label="Decrease quantity">−</button>
-      <button class="alt" data-id="${id}" data-step="1" aria-label="Increase quantity">+</button>
-      <button class="alt" data-id="${id}" data-step="-99">Remove</button></div>`;
+    return `<div class="line glass">${img(p.image_url, '')}<div><b>${esc(p.name)}</b><br>${inr(p.price)} × ${q} = ${inr(p.price * q)}<div class="row"><button class="alt" data-id="${id}" data-step="-1" aria-label="Decrease">−</button><button class="alt" data-id="${id}" data-step="1" aria-label="Increase">+</button><button class="alt" data-id="${id}" data-step="-99">Remove</button></div></div></div>`;
   }).join('');
-  const fee = fees.free_above > 0 && sub >= fees.free_above ? 0 : Number(fees.delivery_fee);
-  $('#n').textContent = count;
-  $('#cart').innerHTML = `<h2>Your cart</h2>${count ? `${rows}<p>Subtotal ${inr(sub)} · Delivery ${inr(fee)}<br><b>Total ${inr(sub + fee)}</b></p>` : '<p>Your cart is empty.</p>'}`;
+  const fee = S.free_above > 0 && sub >= S.free_above ? 0 : Number(S.delivery_fee);
+  $('#n').textContent = $('#n2').textContent = count;
+  $('#lines').innerHTML = count ? rows + `<p class="glass pad">Subtotal ${inr(sub)}<br>Delivery ${inr(fee)}<br><b>Total ${inr(sub + fee)}</b></p>` : '<p class="glass pad">Your bag is empty. <a href="#all"><b>Browse jewellery</b></a></p>';
   $('#form').hidden = !count;
 }
+function add(id, n = 1) {
+  const p = P.find(p => p.id === id); if (!p) return;
+  const q = Math.min((cart[id] || 0) + n, p.stock, 20);
+  if (q > 0) cart[id] = q; else delete cart[id];
+  $('#done').innerHTML = ''; keep('cart', cart); draw();
+}
+function route() {
+  const [v, a = ''] = location.hash.slice(1).split('/'), val = decodeURIComponent(a);
+  $('#cartpage').hidden = v !== 'cart'; $('#supplier').hidden = v !== 'supplier';
+  $('#app').hidden = v === 'cart' || v === 'supplier';
+  if (v === 'p') product(val);
+  else if (['c', 't', 'm', 'all', 'wish', 'q'].includes(v)) list(v, val);
+  else if (v === 'info') $('#app').innerHTML = `<div class="glass pad"><h1>${esc(val)}</h1><p>${esc(of('page').find(x => x.title === val)?.subtitle)}</p></div>`;
+  else if (!v) home();
+  $('nav').classList.remove('open');
+}
+function slide(d) {
+  const t = $('.track'); if (!t || !t.clientWidth) return;
+  const w = t.clientWidth, n = t.children.length;
+  t.scrollTo({ left: (Math.round(t.scrollLeft / w) + d + n) % n * w, behavior: 'smooth' });
+}
+const wa = (w, text) => {
+  const url = `https://wa.me/${CFG.wa}?text=${encodeURIComponent(text)}`;
+  if (w) { w.opener = null; w.location = url; }
+  return `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open / retry WhatsApp</a>`;
+};
 
-$('#q').oninput = shop;
-$('#open').onclick = () => $('#dlg').showModal();
-$('#close').onclick = () => $('#dlg').close();
+onhashchange = () => { const go = () => { route(); scrollTo(0, 0); }; document.startViewTransition ? document.startViewTransition(go) : go(); };
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => slide(1), 5000);
+document.addEventListener('scroll', e => {
+  const t = e.target;
+  if (t.classList?.contains('track')) t.parentNode.querySelectorAll('i').forEach((d, k) => d.className = k === Math.round(t.scrollLeft / t.clientWidth) ? 'on' : '');
+}, true);
 document.addEventListener('click', e => {
-  const d = e.target.dataset;
-  if (d.add) { add(d.add); e.target.textContent = 'Added ✓'; }
-  if (d.buy) { if (!cart[d.buy]) add(d.buy); $('#dlg').showModal(); }
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.add) { add(d.add); t.textContent = 'Added ✓'; }
+  if (d.buy) { if (!cart[d.buy]) add(d.buy); location.hash = 'cart'; }
   if (d.step) add(d.id, Number(d.step));
-  if (d.cat !== undefined) { cat = Number(d.cat); shop(); }
+  if (d.heart) {
+    const i = wish.indexOf(d.heart); i < 0 ? wish.push(d.heart) : wish.splice(i, 1); keep('wish', wish);
+    t.textContent = t.textContent.replace(/[♡♥]/, i < 0 ? '♥' : '♡');
+  }
+  if (t.matches('.prev')) slide(-1);
+  if (t.matches('.next')) slide(1);
 });
+$('#menu').onclick = () => $('nav').classList.toggle('open');
+$('#sbtn').onclick = () => { $('#q').hidden = !$('#q').hidden; $('#q').focus(); };
+$('#q').oninput = e => { history.replaceState(null, '', '#q/' + encodeURIComponent(e.target.value)); route(); };
+$('#app').onchange = e => {
+  const { id, value } = e.target;
+  if (id === 'mat') mat = value; if (id === 'sty') sty = value; if (id === 'max') max = Number(value); if (id === 'sort') sort = value;
+  route();
+};
 
 $('#form').onsubmit = async e => {
   e.preventDefault();
   const form = e.target, btn = e.submitter;
   btn.disabled = true;
   const w = window.open('', '_blank'); // opened now so it is not popup-blocked
-  const { data: o, error } = await db.rpc('place_order', {
-    c: Object.fromEntries(new FormData(form)),
-    items: Object.entries(cart).map(([id, qty]) => ({ id, qty }))
-  });
+  const { data: o, error } = await db.rpc('place_order', { c: Object.fromEntries(new FormData(form)), items: Object.entries(cart).map(([id, qty]) => ({ id, qty })) });
   btn.disabled = false;
   if (error) { w?.close(); return alert(error.message); }
-
+  if (store('ref', '')) await db.rpc('set_ref', { o: o.id, code: store('ref', '') });
   const lines = o.items.map((i, n) => `Product ${n + 1}: ${i.name}\nQuantity: ${i.qty}\nPrice: ${inr(i.price)}\nSubtotal: ${inr(i.price * i.qty)}`).join('\n\n');
   let text = `NEW JEWELLERY ORDER\nOrder ID: ${o.order_no}\n\nCUSTOMER INFORMATION:\nName: ${o.name}\nMobile: ${o.mobile}\nDelivery Address: ${o.address}\nCity: ${o.city}\nState: ${o.state}\nPIN Code: ${o.pin}\n\nORDER DETAILS:\n${lines}\n\nPAYMENT INFORMATION:\nPayment Method: ${o.payment_method}\nPayment Status: Pending / Not Yet Verified\n\nORDER TOTAL:\nSubtotal: ${inr(o.subtotal)}\nDelivery: ${inr(o.delivery)}\nDiscount: ${inr(0)}\nGrand Total: ${inr(o.total)}\n\nPlease confirm this order.`;
-  if (encodeURIComponent(text).length > 3500)
-    text = `NEW JEWELLERY ORDER\nOrder ID: ${o.order_no}\nName: ${o.name}\nGrand Total: ${inr(o.total)}\nFull details are saved under this Order ID. Please confirm.`;
-  const url = `https://wa.me/${CFG.wa}?text=${encodeURIComponent(text)}`;
+  if (encodeURIComponent(text).length > 3500) text = `NEW JEWELLERY ORDER\nOrder ID: ${o.order_no}\nName: ${o.name}\nGrand Total: ${inr(o.total)}\nFull details are saved under this Order ID. Please confirm.`;
+  cart = {}; keep('cart', cart); form.reset(); draw();
+  $('#done').innerHTML = `<div class="glass pad"><h2>Order ${esc(o.order_no)} registered</h2><p>Status: <b>Pending Confirmation</b>. Send the WhatsApp message to complete it.</p>${wa(w, text)}</div>`;
+};
 
-  cart = {}; save(); form.reset();
-  if (w) { w.opener = null; w.location = url; }
-  $('#cart').innerHTML = `<h2>Order ${esc(o.order_no)} registered</h2><p>Status: <b>Pending Confirmation</b>. Send the WhatsApp message to complete it.</p><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open / retry WhatsApp</a>`;
+const F = { name: 'Full name', mobile: 'Mobile number', whatsapp: 'WhatsApp number', email: 'Email', city: 'City', state: 'State', address: 'Full address', social: 'Social media profile (optional)', experience: 'Sales experience (optional)', reason: 'Why do you want to become our supplier?' };
+$('#fields').innerHTML = Object.entries(F).map(([k, l]) => `<label>${l}${/address|reason/.test(k) ? `<textarea name="${k}" required maxlength="500"></textarea>` : `<input name="${k}" maxlength="120" ${k === 'email' ? 'type="email"' : ''} ${/mobile|whatsapp/.test(k) ? 'inputmode="numeric" pattern="[6-9][0-9]{9}"' : ''} ${/social|experience/.test(k) ? '' : 'required'}>`}</label>`).join('');
+$('#apply').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, w = window.open('', '_blank'), a = Object.fromEntries(new FormData(form));
+  const { data: no, error } = await db.rpc('apply_supplier', { a });
+  if (error) { w?.close(); return alert(error.message); }
+  $('#applied').innerHTML = `<p>Application <b>${esc(no)}</b> saved. Send the WhatsApp message to finish.</p>` + wa(w, `NEW SUPPLIER APPLICATION\nApplication ID: ${no}\n` + Object.entries(F).map(([k, l]) => `${l.replace(' (optional)', '')}: ${a[k] || '-'}`).join('\n') + '\nCommission Structure: 5% on eligible successful orders.\nPlease review this supplier application.');
+  form.reset();
 };
 
 (async () => {
-  const [p, c, s] = await Promise.all([
-    db.from('products').select('*').eq('active', true).order('featured', { ascending: false }),
+  shell(); route(); draw();
+  if (!ready) return console.error('app.js still has the placeholder Supabase URL and key');
+  const [p, c, s, x] = await Promise.all([
+    db.from('products').select('*').eq('active', true).order('sort'),
     db.from('categories').select('*').order('sort'),
-    db.from('settings').select('*').single()
+    db.from('settings').select('*').single(),
+    db.from('content').select('*').eq('active', true).order('sort')
   ]);
-  if (p.error || c.error || s.error) return $('#msg').textContent = 'Could not load the store. Please refresh.';
-  products = p.data; cats = c.data; fees = s.data;
-  $('#cats').innerHTML = [{ id: 0, name: 'All' }, ...cats].map(c => `<button class="alt" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
-  shop(); draw();
+  [p, c, s, x].forEach(r => r.error && console.error(r.error.message));
+  if (p.data) P = p.data;
+  if (c.data) C = c.data;
+  if (s.data) S = { ...S, ...s.data };
+  if (x.data?.length) X = x.data;
+  shell(); route(); draw();
 })();
 </script>
 </body>

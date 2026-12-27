@@ -25,8 +25,8 @@
     <label>Description<textarea name="description"></textarea></label>
     <label>Image (max 2 MB)<input name="img" type="file" accept="image/jpeg,image/png,image/webp" required></label>
     <button>Add product</button></form>
-  <h2>Products</h2><div id="products"></div>
   <h2>Orders</h2><div id="orders"></div>
+  <details><summary>Products</summary><div id="products"></div></details><div id="extra"></div>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -40,6 +40,7 @@ const num = (x, f) => `<label>${f}<input type="number" min="0" value="${x[f]}" d
 const sold = o => o.status !== 'Cancelled' && (o.payment_method === 'Cash on Delivery' ? o.status === 'Delivered' : o.payment_status === 'Verified');
 
 async function load() {
+  extras();
   // ponytail: Supabase returns at most 1000 rows; move stats to a SQL view beyond that
   const [p, o, c] = await Promise.all([
     db.from('products').select('*').order('name'),
@@ -50,7 +51,6 @@ async function load() {
   const done = o.data.filter(sold);
   $('#stats').textContent = `Received ${o.data.length} · ${STATUS.map(s => `${s} ${o.data.filter(x => x.status === s).length}`).join(' · ')} · Completed sales ${done.length} · Revenue ${inr(done.reduce((a, x) => a + Number(x.total), 0))}`;
   $('#cat').innerHTML = c.data.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
-  $('#products').innerHTML = p.data.map(x => `<div class="glass card row"><b>${esc(x.name)}</b>${num(x, 'price')}${num(x, 'stock')}${pick('products', x.id, 'active', x.active, ['true', 'false'])}</div>`).join('');
   $('#orders').innerHTML = o.data.map(x => `<article class="glass card"><h3>${esc(x.order_no)} · ${inr(x.total)}</h3>
     <small>${new Date(x.created_at).toLocaleString('en-IN')}</small>
     <p>${esc(x.name)} · <a href="tel:${esc(x.mobile)}">${esc(x.mobile)}</a> ${esc(x.email)}<br>${esc([x.address, x.city, x.state, x.pin].join(', '))}<br>
@@ -109,8 +109,31 @@ document.onchange = async e => {
   if (!t) return;
   const { error } = await db.from(t).update({ [f]: e.target.value }).eq('id', id);
   if (error) alert(error.message);
-  load();
+  if (error || t === 'orders') load();
 };
+const EDIT = { products: ['name','price','mrp','stock','active','material','tags','image_url','description','sort'], content: ['kind','title','subtitle','image_url','link','sort','active'], categories: ['name','sort'], suppliers: ['name','mobile','city','reason','status','ref_code','paid','notes'], settings: ['brand','delivery_fee','free_above'] };
+const NEW = { content: { kind: 'banner', title: 'New banner', active: false }, categories: { name: 'New category' } };
+async function extras() {
+  let html = '';
+  for (const [t, cols] of Object.entries(EDIT)) {
+    const { data, error } = await db.from(t).select('*').order(t === 'products' ? 'name' : 'id');
+    if (error) continue;
+    const block = (NEW[t] ? `<button data-new="${t}">Add to ${t}</button>` : '') + data.map(r => `<div class="glass card">${cols.map(c => `<label>${c.replace('_', ' ')}<input value="${esc(r[c])}" data-t="${t}" data-id="${r.id}" data-f="${c}" ${c === 'ref_code' ? 'readonly' : ''}></label>`).join('')}${['content', 'products', 'categories'].includes(t) ? `<button class="alt" data-del="${t}" data-id="${r.id}">Delete</button>` : ''}</div>`).join('');
+    if (t === 'products') $('#products').innerHTML = block;
+    else html += `<details><summary>${t}</summary>${block}</details>`;
+  }
+  const { data } = await db.from('commissions').select('*');
+  $('#extra').innerHTML = html + '<h2>Commissions</h2>' + (data || []).map(x => `<p class="glass card">${esc(x.name)} (${esc(x.ref_code)}): ${x.orders} completed orders, earned ${inr(x.earned)}, paid ${inr(x.paid)}, due ${inr(x.earned - x.paid)}</p>`).join('');
+}
+document.addEventListener('click', async e => {
+  const { del, id, new: table } = e.target.dataset;
+  let r;
+  if (table) r = await db.from(table).insert(NEW[table]);
+  else if (del && confirm('Delete this?')) r = await db.from(del).delete().eq('id', id);
+  else return;
+  if (r.error) alert(del ? 'Could not delete. If it has orders, set active to false instead.' : r.error.message);
+  load();
+});
 gate();
 </script>
 </body>

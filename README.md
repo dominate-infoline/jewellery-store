@@ -1,24 +1,25 @@
-# Jewellery store: core build
+# Svarna Atelier store
 
-Static site + Supabase (Postgres, Auth, Storage). No build step.
+## Go live
+Your site shows a "Store owner" notice instead of products until steps 1 to 4 are done.
 
-## Setup
-1. Create a Supabase project. In SQL Editor, run `schema.sql`.
-2. Authentication: turn off new user sign-ups, enable TOTP MFA, require strong passwords, add your admin user.
-3. SQL Editor: `insert into admins select id from auth.users where email = 'YOU@example.com';`
-4. Delivery charges: `update settings set delivery_fee = 99, free_above = 1999;` (example values).
-5. Put the Project URL and anon/publishable key in `app.js`, and set your brand name. Never use the service_role key.
-6. Deploy this folder to Vercel or Netlify, then add your domain in the host's domain settings.
-7. Open `/secure-management-portal.html`, sign in and scan the QR code.
+1. Create a project at supabase.com. In SQL Editor, run `setup.sql`.
+   (Already ran `schema.sql` before? Run only `upgrade.sql`.)
+2. In Authentication: turn off new sign-ups, enable TOTP (authenticator app) and add your admin user.
+   Then in SQL Editor: `insert into admins select id from auth.users where email = 'YOU@example.com';`
+3. In `app.js`, paste your Project URL and anon (publishable) key. Never the service_role key.
+4. Upload ALL files to your GitHub repository, replacing the old ones. Wait a minute, then hard-refresh.
+5. Sign in at `/secure-management-portal.html`, scan the QR code, and set delivery charges under "settings".
 
-Backups: use Supabase backups (plan-dependent) or schedule `pg_dump`.
+Supplier referral link: your site address followed by `?ref=CODE` (the code appears once you set a supplier to Approved).
 
-## Test before launch
-- Place an order: total is right, WhatsApp opens with all items.
-- Signed out, orders cannot be read with the anon key.
-- Confirming an order lowers stock; cancelling restores it.
-- A user not in `admins` sees no orders.
-- Check 360, 390, 768, 1024 and 1440px widths.
+## Before real orders
+- The 47 products are demonstration listings with Unsplash stock photos and made-up prices. Replace them.
+- "Svarna Atelier" is a temporary name. Check it is free to use, or change it under "settings".
+- Fill in the policy pages under "content" (rows of kind `page`).
+- A public repository shows the admin page address. Your password, the 6-digit code and the database rules are what protect it.
 
-## Not built yet
-Slideshow, featured collections, product pages and SEO files, variants, multiple images, price filter and sorting, wishlist, recently viewed, reviews, newsletter, policy pages, other homepage sections, supplier form, referrals and commissions, customer records, charts, internal notes and tracking, settings and category screens, delete product, password reset screen, full audit log.
+## Not built
+Customer accounts, a customer list, drag-and-drop ordering (use the sort number), several photos per product,
+reviews, social links, file upload for banner and slide images (paste an image address), charts,
+order notes and tracking, payout history, password reset screen, sitemap and product structured data.
